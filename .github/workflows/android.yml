@@ -1,0 +1,39 @@
+name: APK Android
+on:
+  workflow_dispatch:
+    inputs:
+      host:
+        description: IP del servidor
+        required: true
+        default: 127.0.0.1
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Login directo
+        shell: bash
+        env:
+          HOST: ${{ inputs.host }}
+        run: |
+          sed -i "s/\"ConnectServerHost\": \"[^\"]*\"/\"ConnectServerHost\": \"$HOST\"/" Client.Main/appsettings.json
+          sed -i 's/typeof(ServerConfigScene)/typeof(LoginScene)/' Client.Main/Scenes/LoadScene.cs
+          grep ConnectServerHost Client.Main/appsettings.json
+          grep -n 'typeof(LoginScene)' Client.Main/Scenes/LoadScene.cs
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: 21
+      - run: dotnet workload restore MuAndroid/MuAndroid.csproj
+      - run: dotnet tool restore
+      - run: dotnet publish MuAndroid/MuAndroid.csproj -f net10.0-android -c Release "-p:AndroidSdkDirectory=$env:ANDROID_HOME" "-p:JavaSdkDirectory=$env:JAVA_HOME" "-p:AcceptAndroidSdkLicenses=True"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mu-apk
+          path: "**/*-Signed.apk"
+          if-no-files-found: error
